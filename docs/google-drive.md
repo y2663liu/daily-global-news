@@ -1,5 +1,7 @@
 # 把日报保存到 Google Docs
 
+**简体中文** · [English](google-drive.en.md)
+
 默认只写本地 Markdown。想在手机上阅读或按日期归档时，可以额外生成原生 Google 文档。整个流程使用你自己的 Google Cloud 项目和 Google 账号。
 
 ## 1. 创建桌面应用凭据
