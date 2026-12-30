@@ -2,16 +2,16 @@
 
 [简体中文](README.md) · **English**
 
-Turn Google News searches and public RSS feeds into a Chinese briefing on world politics, the economy, security, technology, and supply chains. Each edition covers five to eight stories, with source links, who may be affected, and what to watch next. You can also use your own feeds exclusively.
+Turn Google News and public RSS feeds into a daily briefing on 5–8 world stories in English or Chinese, with source links and optional Google Docs export. Follow politics, the economy, security, technology, and supply chains, or use your own feeds exclusively.
 
-[Quick start](#quick-start) · [Configure the digest](#configure-the-digest) · [Google Docs export](docs/google-drive.en.md) · [Scheduling](#scheduling) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Report language](#report-language) · [Configure the digest](#configure-the-digest) · [Google Docs export](docs/google-drive.en.md) · [Scheduling](#scheduling) · [Troubleshooting](#troubleshooting)
 
 ## Choose a mode
 
 | Goal | How to run | What you need |
 | --- | --- | --- |
 | Preview the headlines | Add `--preview` | Internet access to the news feeds. No API key required. |
-| Generate a Chinese digest on your computer | Set `OPENAI_API_KEY` and add `--local-only` | News feeds and OpenAI API access. |
+| Save a Chinese or English digest locally | Set `OPENAI_API_KEY` and add `--local-only` | News feeds and OpenAI API access. |
 | Save a copy in Google Docs | Set `SAVE_TO_GOOGLE=true` and run without flags | News feeds, OpenAI API access, and Google OAuth. |
 
 Reports stay on your computer by default. **`--local-only` skips the Google upload but can still incur OpenAI charges.** Use `--preview` to skip both services.
@@ -52,9 +52,21 @@ bash setup.sh
 bash run_once.sh --preview
 ```
 
-Open `output/每日国际要闻_YYYY-MM-DD_预览.md`. The preview lists up to eight headlines, each with its publication time in UTC, publisher, and link. The filename uses your computer's local date.
+With the default settings, open `output/每日国际要闻_YYYY-MM-DD_预览.md`. The preview lists up to eight headlines, each with its publication time in UTC, publisher, and link. The filename uses your computer's local date.
 
-The default feed is the US English edition of Google News. Previews keep the original headline language. The full digest is written in Chinese. The language links above switch the documentation only.
+## Report language
+
+**Chinese is the default.** To generate the next report in English, add or update this line in the project's `.env` file. No reinstall is needed.
+
+```dotenv
+REPORT_LANGUAGE=en
+```
+
+Use `REPORT_LANGUAGE=zh` to switch back. A missing or blank setting also selects Chinese. Values are case-insensitive. The script rejects other values.
+
+Repeat the preview command from [Quick start](#quick-start) to check the English title and labels without an API key. Look for `output/Daily Global News_YYYY-MM-DD_en_preview.md`. The full digest uses the selected language for its headings, analysis, and source list. Google Docs receives the same content as the local Markdown file.
+
+The links at the top switch the README language only. Google News defaults to the US English edition and has separate language and region settings. Original RSS headlines and publisher names stay in their source language in previews and citations.
 
 ## Configure the digest
 
@@ -66,13 +78,20 @@ OPENAI_MODEL=gpt-4.1-mini
 SAVE_TO_GOOGLE=false
 ```
 
-Run `.\run_once.ps1` on Windows or `bash run_once.sh` on macOS and Linux without `--preview`. The full digest appears in `output/每日国际要闻_YYYY-MM-DD.md`. Running the same report type again on the same day replaces the local file.
+Run `.\run_once.ps1` on Windows or `bash run_once.sh` on macOS and Linux without `--preview`. The script saves the digest in `output/` using your local date.
+
+| Report language | Default filename |
+| --- | --- |
+| Chinese | `每日国际要闻_YYYY-MM-DD.md` |
+| English | `Daily Global News_YYYY-MM-DD_en.md` |
+
+The `_en` suffix keeps the English edition separate even with a custom title prefix. Repeating a run on the same day replaces the local file for that language and report type.
 
 A full digest requires an OpenAI API key. If fewer than five eligible stories are available, the model request fails, or the response fails validation, the script exits with a nonzero status and preserves any existing digest.
 
 ### Sample story
 
-This fictional excerpt is translated into English. The full report also includes publication times, publishers, article links, and a look at emerging trends.
+This fictional example illustrates the English edition (`REPORT_LANGUAGE=en`). The full report also includes publication times, publishers, article links, and a look at emerging trends.
 
 > **Port to extend overnight operations next month**
 >
@@ -95,13 +114,14 @@ For more control, copy [`config.example.json`](config.example.json) to `config.j
 
 | Variable | Default | Effect |
 | --- | --- | --- |
+| `REPORT_LANGUAGE` | `zh` | Choose `zh` for Chinese or `en` for English. |
 | `NEWS_LOOKBACK_HOURS` / `FALLBACK_LOOKBACK_HOURS` | 24 / 48 | Expand the search window if fewer than 16 recent stories qualify. The maximum window is 48 hours. |
 | `MIN_CANDIDATES_BEFORE_FALLBACK` | 16 | Change the number of recent stories needed to stay within the shorter window. |
 | `MAX_CANDIDATES_FOR_OPENAI` | 60 | Limit the number of stories sent to the model. A lower limit reduces input size. Keep it at 5 or above for a full digest. |
 | `GOOGLE_NEWS_HL` / `GOOGLE_NEWS_GL` / `GOOGLE_NEWS_CEID` | `en-US` / `US` / `US:en` | Select the Google News language, region, and edition. |
 | `OPENAI_API_MODE` | `responses` | Set to `chat` to use Chat Completions. |
 | `OPENAI_MAX_OUTPUT_TOKENS` | 7000 | Cap the model's output. A low limit can cut the report short. |
-| `DOC_TITLE_PREFIX` | 每日国际要闻 | Set the prefix for filenames and Google Docs titles. |
+| `DOC_TITLE_PREFIX` | Blank | Defaults to `每日国际要闻` or `Daily Global News` by language. The previous default `每日国际要闻` also switches automatically. Custom prefixes stay as entered. |
 | `DRIVE_FOLDER_NAME` | Global Daily News | Choose the destination folder for [Google Docs export](docs/google-drive.en.md). |
 
 ## Scheduling
@@ -124,9 +144,11 @@ The script filters stories by publication time, removes duplicate headlines, and
 
 ## Troubleshooting
 
+**Why hasn't the language changed?** Check `REPORT_LANGUAGE` in the project's `.env`. System environment variables take precedence. If you started the foreground scheduler before upgrading, restart it once. Each run will then pick up the latest language setting. Check the headings, since RSS headlines keep their original language.
+
 **Why is the preview empty?** Check `logs/run.log`, your internet connection, and the system clock. Verify that the feeds include valid publication dates. The script skips individual feeds that fail and avoids creating a blank report if no stories qualify.
 
-**Why didn't I get a full digest?** Run `--preview` and check that at least five stories qualify. Make sure `OPENAI_API_KEY` is set. Check model access, API credit, the output limit, and any validation errors in the log. System environment variables take precedence over `.env`.
+**Why didn't I get a full digest?** Run `--preview` and check that at least five stories qualify. Make sure `OPENAI_API_KEY` is set. Check model access, API credit, the output limit, and any validation errors in the log.
 
 **Why is there no document in Drive?** Export is off by default. Follow the [Google authorization guide](docs/google-drive.en.md), set `SAVE_TO_GOOGLE=true`, and run without `--preview` or `--local-only`. If the upload fails, the local file remains available.
 
