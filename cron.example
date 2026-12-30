@@ -1,0 +1,2 @@
+# Replace the absolute path before adding this line to your crontab.
+30 8 * * * cd "/absolute/path/to/daily-global-news" && bash run_once.sh >/dev/null 2>&1

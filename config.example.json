@@ -1,0 +1,13 @@
+{
+  "google_news_queries": [
+    "(international politics OR geopolitics OR diplomacy OR election OR sanctions)",
+    "(global economy OR central bank OR inflation OR trade OR tariffs OR debt)",
+    "(security OR defense OR war OR military OR NATO OR cybersecurity)",
+    "(technology OR artificial intelligence OR semiconductor OR chips OR quantum OR space)",
+    "(industry OR supply chain OR energy OR oil OR shipping OR automaker OR pharma)",
+    "(Reuters OR AP OR Bloomberg OR Financial Times) (world OR economy OR security)",
+    "(IMF OR World Bank OR WTO OR OECD OR ECB OR Federal Reserve) (policy OR forecast OR rates)",
+    "(European Union OR China OR United States OR India OR Japan OR Middle East) (policy OR security OR economy)"
+  ],
+  "additional_rss_feeds": []
+}

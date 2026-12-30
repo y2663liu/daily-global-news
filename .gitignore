@@ -1,0 +1,34 @@
+# Local configuration and authorizations
+.env*
+!.env.example
+*.env
+*credential*.json
+*token*.json
+*client_secret*.json
+*service*account*.json
+config.json
+*.pem
+*.key
+*.p12
+*.pfx
+.secrets/
+# Reports, logs, and runtime artifacts
+output/
+logs/
+*.log*
+*.bak
+*.tmp
+*.zip
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
