@@ -1,4 +1,4 @@
-"""Collect, rank and summarize international news in Chinese."""
+"""Collect, rank and summarize international news in Chinese or English."""
 
 import datetime as dt
 import json
@@ -6,7 +6,7 @@ import os
 
 from news_utils import (
     ROOT, Article, ReportError, collect, google_news_url, index_report, integer,
-    options, report_title, run_job, save_report, should_upload, windows,
+    options, report_language, report_title, run_job, save_report, should_upload, windows,
 )
 from report_writer import request_report
 
@@ -114,8 +114,6 @@ LOW_VALUE_TERMS = [
     "how to",
 ]
 
-SECTIONS = ["一句话总览", "今日核心新闻", "今日趋势信号", "风险与机会", "明日观察清单"]
-
 
 def source_score(source: str) -> float:
     src = (source or "").lower()
@@ -166,8 +164,38 @@ def feed_urls():
     return [google_news_url(q) for q in queries] + feeds
 
 
-def build_report(articles, title, hours):
-    instructions = f"""
+def build_report(articles, title, hours, *, language="zh"):
+    if language == "en":
+        instructions = f"""
+Select 5 to 8 distinct international stories from the last {hours} hours.
+Cover politics, the economy, security, technology and industry. Prefer primary and named sources.
+Avoid duplicate events, commentary and unverified rumors. Mark stories older than 24 hours as background.
+Use exactly these Markdown sections in this order.
+
+## Overview
+Summarize the most important international development in one sentence.
+
+## Top stories
+Repeat the following template for each story. Use consecutive numbers for the headlines, starting at 1.
+For Source ID, replace N with the selected candidate's integer id from the JSON.
+### 1. English headline
+- Source ID: N
+- Summary: Describe the participants, actions and context using only the available evidence.
+- Importance: Give a score from 1 to 10 and a reason.
+- Why it matters:
+- Who is affected:
+- What to watch:
+- Keywords:
+
+## Trends
+Identify trends supported by the reporting.
+## Risks and opportunities
+Distinguish observed changes from possible effects.
+## Tomorrow's watchlist
+List events, institutions or indicators to follow.
+"""
+    else:
+        instructions = f"""
 从最近 {hours} 小时的候选中选出 5 到 8 条不同的国际新闻，关注政治、经济、安全、科技和产业。
 优先选择一手信息和具名来源，避免重复事件、评论和未经证实的传闻。
 对超过 24 小时的报道注明补充。严格使用下列 Markdown 二级标题和顺序，不添加其他章节。
@@ -193,24 +221,26 @@ def build_report(articles, title, hours):
 ## 明日观察清单
 列出值得核实的事件、机构或指标。
 """
-    return request_report(articles, title, instructions, SECTIONS, 5, 8)
+    sections = [line[3:] for line in instructions.splitlines() if line.startswith("## ")]
+    return request_report(articles, title, instructions, sections, 5, 8, language=language)
 
 
 def job():
     args = options("每日国际要闻")
+    language = report_language()
     if not args.preview and not os.getenv("OPENAI_API_KEY", "").strip():
         raise ReportError("请配置 OPENAI_API_KEY，或使用 --preview 只生成本地索引。")
-    title = report_title("每日国际要闻")
+    title = report_title("每日国际要闻", "Daily Global News", language=language)
     threshold = integer("MIN_CANDIDATES_BEFORE_FALLBACK", 16, 100)
     limit = integer("MAX_CANDIDATES_FOR_OPENAI", 60, 100)
     articles, hours = collect(feed_urls(), *windows(), threshold, limit, rank_article)
     if args.preview:
-        title += "_预览"
-        body = index_report(title, articles[:8])
+        title += "_preview" if language == "en" else "_预览"
+        body = index_report(title, articles[:8], language=language)
     else:
         if len(articles) < 5:
             raise ReportError("候选少于 5 条，未调用模型。请增加来源或扩大时间范围。")
-        body = build_report(articles, title, hours)
+        body = build_report(articles, title, hours, language=language)
     save_report(title, body, upload=should_upload(args), folder="Global Daily News")
 
 

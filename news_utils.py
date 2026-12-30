@@ -71,11 +71,22 @@ def windows():
     return primary, extended
 
 
-def report_title(default):
+def report_language():
+    language = os.getenv("REPORT_LANGUAGE", "").strip().lower() or "zh"
+    if language not in {"zh", "en"}:
+        raise ReportError("REPORT_LANGUAGE 仅支持 zh 或 en。Use zh for Chinese or en for English.")
+    return language
+
+
+def report_title(default, english_default=None, *, language="zh"):
     prefix = os.getenv("DOC_TITLE_PREFIX", "").strip() or default
+    # Older .env files explicitly set the Chinese default. Keep custom titles.
+    if language == "en" and prefix == default and english_default:
+        prefix = english_default
     if len(prefix) > 100 or re.search(r'[<>:"/\\|?*\x00-\x1f]', prefix):
         raise ReportError("DOC_TITLE_PREFIX 须为不含路径或特殊文件名字符的短标题。")
-    return f"{prefix}_{dt.date.today().isoformat()}"
+    suffix = "_en" if language == "en" else ""
+    return f"{prefix}_{dt.date.today().isoformat()}{suffix}"
 
 
 @dataclass
@@ -88,6 +99,15 @@ class Article:
 
     def age_hours(self, now):
         return (now - self.published).total_seconds() / 3600
+
+    def display_source(self, language):
+        return self.source or ("Unknown" if language == "en" else "未知")
+
+    def citation(self, language):
+        source = self.display_source(language)
+        if language == "en":
+            return f"- Time: {self.display_time()}\n- Source: {source}\n- URL: {self.url}"
+        return f"- 时间：{self.display_time()}\n- 来源：{source}\n- URL：{self.url}"
 
     def display_time(self):
         return self.published.astimezone(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -123,7 +143,7 @@ def parse_entry(entry):
         if suffix == source or ("news.google.com/" in url and not source):
             title, source = headline, suffix
     summary = clean_html(entry.get("summary") or entry.get("description") or "")
-    return Article(title[:400], url, source[:150] or "未知", published, summary[:1200])
+    return Article(title[:400], url, source[:150], published, summary[:1200])
 
 
 def collect(urls, primary, extended, threshold, limit, score):
@@ -154,13 +174,12 @@ def collect(urls, primary, extended, threshold, limit, score):
     return ranked[:limit], used
 
 
-def index_report(title, articles):
-    lines = [f"# {title}", "", "仅列出 RSS 标题和来源，未进行模型分析。"]
+def index_report(title, articles, *, language="zh"):
+    note = ("RSS headlines and sources only. No model analysis is included."
+            if language == "en" else "仅列出 RSS 标题和来源，未进行模型分析。")
+    lines = [f"# {title}", "", note]
     for i, article in enumerate(articles, 1):
-        lines.extend([
-            "", f"### {i}. {article.title}", f"- 时间：{article.display_time()}",
-            f"- 来源：{article.source}", f"- URL：{article.url}",
-        ])
+        lines.extend(["", f"### {i}. {article.title}", article.citation(language)])
     return "\n".join(lines)
 
 

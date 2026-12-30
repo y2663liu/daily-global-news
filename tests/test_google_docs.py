@@ -53,6 +53,17 @@ class GoogleDocsTests(unittest.TestCase):
         self.assertEqual(styles[-1]["range"], {"startIndex": 19, "endIndex": 19 + len(url)})
         self.assertEqual([r["createParagraphBullets"]["range"]["startIndex"] for r in requests[-2:]], [12, 6])
 
+    def test_english_metadata_and_analysis_labels_are_bold(self):
+        labels = ["Time", "Source", "URL", "Summary", "Importance", "Why it matters",
+                  "Who is affected", "Industry impact", "Opportunities", "Risks and uncertainties",
+                  "What to watch", "Keywords"]
+        requests = docs.build_format_requests("\n".join(f"- {label}: Example" for label in labels))
+        text = requests[0]["insertText"]["text"]
+        bold = [r["updateTextStyle"]["range"] for r in requests
+                if r.get("updateTextStyle", {}).get("textStyle", {}).get("bold")]
+        self.assertEqual([text[r["startIndex"] - 1:r["endIndex"] - 1] for r in bold],
+                         [label + ":" for label in labels])
+
     def test_creates_folder_in_root_if_missing(self):
         drive = Mock()
         files = drive.files.return_value

@@ -23,6 +23,8 @@ DOC_MIME = "application/vnd.google-apps.document"
 FIELD_LABELS = (
     "时间", "来源", "URL", "事件摘要", "重要性评分", "重要性判断", "为什么重要",
     "影响对象", "产业影响", "机会判断", "风险/不确定性", "后续观察点", "关键词",
+    "Time", "Source", "Summary", "Importance", "Why it matters", "Who is affected",
+    "Industry impact", "Opportunities", "Risks and uncertainties", "What to watch", "Keywords",
 )
 FIELD_PATTERN = re.compile(r"^(?:" + "|".join(map(re.escape, FIELD_LABELS)) + r")[：:]")
 HEADING_STYLES = ("TITLE", "HEADING_1", "HEADING_2", "HEADING_3")

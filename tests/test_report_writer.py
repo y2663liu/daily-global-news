@@ -116,6 +116,45 @@ class ReportWriterTests(unittest.TestCase):
         with self.assertRaises(ReportError):
             self.request()
 
+    def test_english_prompt_and_local_sources_with_both_apis(self):
+        title = "Brief_2026-01-02_en"
+        sections = ["Overview", "Top stories", "Trends"]
+        text = (f"# {title}\n## Overview\nTwo events.\n## Top stories\n"
+                "### 1. Second event\n- Source ID: 2\n### 2. First event\n- Source ID: 1\n"
+                "## Trends\nTo be confirmed.")
+        self.articles[0].source = ""
+        self.client.responses.create.return_value = Mock(status="completed", output_text=text)
+        self.client.chat.completions.create.return_value.choices = [
+            Mock(finish_reason="stop", message=Mock(content=text))
+        ]
+        for mode in ("responses", "chat"):
+            with self.subTest(mode=mode):
+                os.environ["OPENAI_API_MODE"] = mode
+                result = writer.request_report(self.articles, title, "Write in English.", sections, 2, 2, language="en")
+                if mode == "chat":
+                    messages = self.client.chat.completions.create.call_args.kwargs["messages"]
+                else:
+                    messages = self.client.responses.create.call_args.kwargs["input"]
+                self.assertIn("English", messages[0]["content"])
+                self.assertIn("- Source ID: N", messages[0]["content"])
+                self.assertIn(f"# {title}", messages[1]["content"])
+                self.assertNotIn("https://example.org", messages[1]["content"])
+                self.assertIn("- Time: 2026-01-02 00:00 UTC\n- Source: 媒体2\n- URL: https://example.org/2", result)
+                self.assertIn("- Source: Unknown", result)
+                self.assertNotIn("Source ID:", result)
+                self.assertTrue(result.endswith("## Sources\n- 标题2: https://example.org/2\n- 标题1: https://example.org/1"))
+
+    def test_english_validates_ids_and_section_language(self):
+        text = ("# Digest\n## Overview\nSummary\n## Top stories\n"
+                "### 1. A\n- Source ID: 2\n### 2. B\n- Source ID: 1\n## Trends\nDone.")
+        for invalid in ("- Source ID: 1", "- Source ID: 4", "- 来源编号：2", "", "- Source ID: 2\n- Source ID: 3"):
+            with self.subTest(invalid=invalid), self.assertRaises(ReportError):
+                writer.render_report(text.replace("- Source ID: 2", invalid), "Digest", self.articles,
+                                     ["Overview", "Top stories", "Trends"], 2, 2, language="en")
+        with self.assertRaises(ReportError):
+            writer.render_report(text.replace("## Trends", "## 趋势"), "Digest", self.articles,
+                                 ["Overview", "Top stories", "Trends"], 2, 2, language="en")
+
     def test_client_errors_hide_request_details(self):
         self.client.responses.create.side_effect = RuntimeError("private request payload")
         with self.assertRaises(ReportError) as error:

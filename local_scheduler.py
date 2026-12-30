@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 import schedule
 
 ROOT = Path(__file__).resolve().parent
@@ -20,8 +20,9 @@ def job():
 
 
 def main():
-    load_dotenv(ROOT / ".env", interpolate=False)
-    when = os.getenv("RUN_AT", "").strip() or "08:30"
+    # Let each child read current report settings instead of inheriting a stale .env.
+    settings = dotenv_values(ROOT / ".env", interpolate=False)
+    when = os.getenv("RUN_AT", settings.get("RUN_AT") or "").strip() or "08:30"
     schedule.every().day.at(when).do(job)
     print(f"每天本地时间 {when} 运行。按 Ctrl+C 退出。")
     try:
